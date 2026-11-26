@@ -31,7 +31,7 @@ async function handleSignOut(): Promise<void> {
 
 <template>
   <header class="topbar">
-    <a class="wordmark" href="#/awards">
+    <a class="wordmark" href="#/nominations">
       <span class="wordmark__name">{{ config.brand.name }}</span>
       <span class="wordmark__edition">{{ config.brand.edition }}</span>
     </a>
@@ -41,7 +41,7 @@ async function handleSignOut(): Promise<void> {
 
       <!-- Only rendered once the admin check comes back true. -->
       <UiButton v-if="isAdmin" size="sm" :variant="onAdmin ? 'gold' : 'ghost'" @click="toggleAdmin">
-        {{ onAdmin ? 'Back to awards' : 'Admin panel' }}
+        {{ onAdmin ? 'Back to nominations' : 'Admin panel' }}
       </UiButton>
 
       <div v-if="user" class="account">

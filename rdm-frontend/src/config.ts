@@ -84,6 +84,27 @@ export const endpoints = {
   adminViewSuggestions: '/api/admin/viewSuggestions', // confirmed
   adminUpsertCategory: '/api/admin/upsert/Categories', // confirmed
   adminDeleteCategory: '/api/admin/delete/Categories', // confirmed
+  // ASSUMED — new nomination, case, and voting handlers to be implemented by the backend.
+  nominationStatus: '/api/awards/nomination-status',
+  categoryNominationStatus: (categoryId: EntityId) =>
+    `/api/awards/categories/${encodeURIComponent(String(categoryId))}/nomination-status`,
+  assignedNominees: '/api/awards/cases/assignments/mine',
+  nomineeCase: (nomineeId: EntityId) =>
+    `/api/awards/nominees/${encodeURIComponent(String(nomineeId))}/cases/mine`,
+  ballot: '/api/awards/ballot',
+  categoryVote: (categoryId: EntityId) =>
+    `/api/awards/categories/${encodeURIComponent(String(categoryId))}/votes`,
+  adminNominees: '/api/admin/awards/nominees',
+  adminUpsertNominee: '/api/admin/awards/nominees',
+  adminDeleteNominee: '/api/admin/awards/nominees',
+  adminCategoryNominationState: (categoryId: EntityId) =>
+    `/api/admin/awards/categories/${encodeURIComponent(String(categoryId))}/nomination-state`,
+  adminCategoryVoting: (categoryId: EntityId) =>
+    `/api/admin/awards/categories/${encodeURIComponent(String(categoryId))}/voting`,
+  adminVotingPhases: (categoryId: EntityId) =>
+    `/api/admin/awards/categories/${encodeURIComponent(String(categoryId))}/voting/phases`,
+  adminCurrentVotingPhase: (categoryId: EntityId) =>
+    `/api/admin/awards/categories/${encodeURIComponent(String(categoryId))}/voting/phases/current`,
 }
 
 export const config = {

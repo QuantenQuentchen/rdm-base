@@ -2,11 +2,18 @@ import api, { ApiError } from './client'
 import config from '../config'
 import type {
   AdminStatusResponse,
+  AdminCategoryVotingState,
   Category,
   CategoryInput,
   CategoryUpsertRequest,
   CategoryDeletionRequest,
+  CategoryNominationStatus,
   EntityId,
+  StartVotingPhaseInput,
+  Nominee,
+  NomineeInput,
+  NomineeUpsertRequest,
+  ListPayload,
   NominationSuggestionRich,
   ViewAllSuggestionsResponse,
 } from '../types'
@@ -50,6 +57,38 @@ export const adminApi = {
   deleteCategory(id: EntityId) {
     const body: CategoryDeletionRequest = { id }
     return api.post<void>(config.endpoints.adminDeleteCategory, body)
+  },
+
+  listNominees(categoryId: EntityId) {
+    return api.get<ListPayload<Nominee>>(config.endpoints.adminNominees, { query: { categoryId } })
+  },
+
+  upsertNominee(id: EntityId | null, nominee: NomineeInput) {
+    const body: NomineeUpsertRequest = { id, nominee }
+    return api.post<void>(config.endpoints.adminUpsertNominee, body)
+  },
+
+  deleteNominee(id: EntityId) {
+    return api.del<void>(config.endpoints.adminDeleteNominee, { query: { id } })
+  },
+
+  setCategoryNominationOpen(categoryId: EntityId, isNominationOpen: boolean) {
+    return api.patch<CategoryNominationStatus>(
+      config.endpoints.adminCategoryNominationState(categoryId),
+      { isNominationOpen },
+    )
+  },
+
+  getCategoryVoting(categoryId: EntityId) {
+    return api.get<AdminCategoryVotingState>(config.endpoints.adminCategoryVoting(categoryId))
+  },
+
+  startVotingPhase(categoryId: EntityId, phase: StartVotingPhaseInput) {
+    return api.post<AdminCategoryVotingState>(config.endpoints.adminVotingPhases(categoryId), phase)
+  },
+
+  endVotingPhase(categoryId: EntityId) {
+    return api.patch<AdminCategoryVotingState>(config.endpoints.adminCurrentVotingPhase(categoryId), { isOpen: false })
   },
 }
 

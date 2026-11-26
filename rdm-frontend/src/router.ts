@@ -1,6 +1,8 @@
 import { shallowRef, computed, markRaw, type Component } from 'vue'
-import AwardsView from './views/AwardsView.vue'
+import NominationsView from './views/NominationsView.vue'
 import AdminView from './views/AdminView.vue'
+import CasesView from './views/CasesView.vue'
+import VotingView from './views/VotingView.vue'
 
 /**
  * A small hash router — the project needs nothing beyond Vue itself. The
@@ -30,15 +32,38 @@ export interface RouteLocation {
   query: Record<string, string>
 }
 
-export const DEFAULT_PATH = '/awards'
+export const DEFAULT_PATH = '/nominations'
 
 export const routes: AppRoute[] = [
   {
+    path: '/nominations',
+    name: 'nominations',
+    label: 'Nominations',
+    hint: 'Put forward the year’s great work',
+    component: markRaw(NominationsView),
+    requiresAuth: true,
+  },
+  {
     path: '/awards',
-    name: 'awards',
-    label: 'Awards',
-    hint: 'Categories and your suggestions',
-    component: markRaw(AwardsView),
+    name: 'awards-legacy',
+    component: markRaw(NominationsView),
+    requiresAuth: true,
+    hidden: true,
+  },
+  {
+    path: '/cases',
+    name: 'cases',
+    label: 'Cases',
+    hint: 'Make your case for assigned nominees',
+    component: markRaw(CasesView),
+    requiresAuth: true,
+  },
+  {
+    path: '/voting',
+    name: 'voting',
+    label: 'Voting',
+    hint: 'The final ballot',
+    component: markRaw(VotingView),
     requiresAuth: true,
   },
   {

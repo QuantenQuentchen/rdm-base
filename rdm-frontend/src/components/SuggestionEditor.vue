@@ -120,7 +120,7 @@ defineExpose({ focusFirst: () => inputs.value[0]?.focus() })
       <li v-for="(row, index) in rows" :key="row.key" class="row">
         <span class="row__ordinal" aria-hidden="true">{{ index + 1 }}</span>
 
-        <label class="sr-only" :for="`${row.key}-input`">Suggestion {{ index + 1 }}</label>
+        <label class="sr-only" :for="`${row.key}-input`">Nomination {{ index + 1 }}</label>
         <input
           :id="`${row.key}-input`"
           :ref="(el) => setInput(el, index)"
@@ -137,7 +137,7 @@ defineExpose({ focusFirst: () => inputs.value[0]?.focus() })
           type="button"
           class="row__remove"
           :disabled="locked || saving || (rows.length === 1 && row.text.length === 0)"
-          :aria-label="`Remove suggestion ${index + 1}`"
+          :aria-label="`Remove nomination ${index + 1}`"
           @click="removeRow(index)"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -149,7 +149,7 @@ defineExpose({ focusFirst: () => inputs.value[0]?.focus() })
 
     <button v-if="canAdd" type="button" class="add" @click="addRow()">
       <span class="add__plus" aria-hidden="true">+</span>
-      Add another suggestion
+      Add another nomination
     </button>
     <p v-else-if="!locked" class="limit">You've used all {{ max }} slots in this category.</p>
 
@@ -165,13 +165,13 @@ defineExpose({ focusFirst: () => inputs.value[0]?.focus() })
           Discard changes
         </UiButton>
         <UiButton variant="gold" size="sm" :loading="saving" :disabled="!canSave" @click="save">
-          Save suggestions
+          Save nominations
         </UiButton>
       </div>
     </footer>
 
     <p v-if="tooLong" class="error">
-      Keep each suggestion under {{ config.suggestions.maxLength }} characters.
+      Keep each nomination under {{ config.suggestions.maxLength }} characters.
     </p>
     <p v-if="saveError" class="error" role="alert">{{ saveError }}</p>
   </div>

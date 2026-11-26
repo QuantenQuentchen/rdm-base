@@ -1,12 +1,13 @@
 import { reactive, computed, readonly, type DeepReadonly } from 'vue'
 import awardsApi from '../api/awards'
-import type { Category, EntityId, ListPayload, Suggestion, SuggestionDraft } from '../types'
+import type { Category, CategoryNominationStatus, EntityId, ListPayload, Suggestion, SuggestionDraft } from '../types'
 
 export type AwardsStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 interface AwardsState {
   status: AwardsStatus
   error: string | null
+  nominationStatusesByCategory: Record<string, CategoryNominationStatus>
   categories: Category[]
   suggestionsByCategory: Record<string, Suggestion[]>
   saving: Record<string, boolean>
@@ -16,6 +17,7 @@ interface AwardsState {
 const state = reactive<AwardsState>({
   status: 'idle',
   error: null,
+  nominationStatusesByCategory: {},
   categories: [],
   suggestionsByCategory: {},
   saving: {},
@@ -61,6 +63,10 @@ export const awards: DeepReadonly<AwardsState> = readonly(state)
 export const categories = computed(() => state.categories)
 export const isLoading = computed(() => state.status === 'loading')
 
+export function isNominationOpenFor(categoryId: EntityId): boolean {
+  return state.nominationStatusesByCategory[keyOf(categoryId)]?.isNominationOpen === true
+}
+
 export function suggestionsFor(categoryId: EntityId): Suggestion[] {
   return state.suggestionsByCategory[keyOf(categoryId)] ?? []
 }
@@ -95,8 +101,16 @@ export async function loadAwards(options: { force?: boolean } = {}): Promise<voi
       awardsApi.listMySuggestions(),
     ])
 
-    state.categories = unwrap<Category>(categoryPayload, 'categories')
+    const loadedCategories = unwrap<Category>(categoryPayload, 'categories')
+    const categoryStatuses = await Promise.all(
+      loadedCategories.map((category) => awardsApi.getCategoryNominationStatus(category.id)),
+    )
+
+    state.categories = loadedCategories
     state.suggestionsByCategory = indexByCategory(unwrap<Suggestion>(suggestionPayload, 'suggestions'))
+    state.nominationStatusesByCategory = Object.fromEntries(
+      categoryStatuses.map((status) => [keyOf(status.categoryId), status]),
+    )
     state.status = 'ready'
   } catch (error) {
     state.error = (error as Error).message
@@ -146,6 +160,7 @@ export async function saveSuggestions(categoryId: EntityId, entries: SuggestionD
 export function resetAwards(): void {
   state.status = 'idle'
   state.error = null
+  state.nominationStatusesByCategory = {}
   state.categories = []
   state.suggestionsByCategory = {}
   state.saving = {}

@@ -1,3 +1,4 @@
+// awards.go
 package main
 
 import (
@@ -110,6 +111,9 @@ func (a *AuthStruct) handleSuggestionUpsert(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "invalid request body", http.StatusForbidden)
 		return
 	}
+	if !checkWriteRateLimit(w, id) {
+		return
+	}
 
 	categoryIDStr := r.PathValue("categoryID")
 
@@ -120,13 +124,14 @@ func (a *AuthStruct) handleSuggestionUpsert(w http.ResponseWriter, r *http.Reque
 	}
 
 	var req inputSuggestionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSON(w, r, &req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 	var suggestions []NominationSuggestion
 	for _, suggestion := range req.Suggestions {
 		suggestions = append(suggestions, NominationSuggestion{
+			ID:          suggestion.ID,
 			CategoryID:  categoryID,
 			Text:        suggestion.Text,
 			UpdatedAt:   time.Now(),
@@ -135,6 +140,14 @@ func (a *AuthStruct) handleSuggestionUpsert(w http.ResponseWriter, r *http.Reque
 	}
 	err = a.db.upsertSuggestions(suggestions, categoryID, id)
 	if err != nil {
+		if errors.Is(err, ErrNominationClosed) || errors.Is(err, ErrCategoryLocked) {
+			http.Error(w, "suggestion collection is closed", http.StatusConflict)
+			return
+		}
+		if errors.Is(err, ErrCategoryNotFound) {
+			http.Error(w, "category not found", http.StatusNotFound)
+			return
+		}
 		http.Error(w, "failed to upsert suggestions", http.StatusInternalServerError)
 		return
 	}
@@ -297,7 +310,7 @@ func (a *AuthStruct) handleViewSuggestions(w http.ResponseWriter, r *http.Reques
 		}
 		usrReply, genErr := a.generateUserReply(r.Context(), userID.DiscordID)
 		if genErr != nil {
-			http.Error(w, "failed to generate user reply"+genErr.Error(), http.StatusInternalServerError)
+			http.Error(w, "failed to generate user reply "+genErr.Error(), http.StatusInternalServerError)
 			return
 		}
 		suggestionsRich = append(suggestionsRich, NominationSuggestionRich{

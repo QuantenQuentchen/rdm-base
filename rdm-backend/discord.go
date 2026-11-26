@@ -1,3 +1,4 @@
+// discord.go
 package main
 
 import (

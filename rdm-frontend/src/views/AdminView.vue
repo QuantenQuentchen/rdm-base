@@ -6,13 +6,14 @@ import { adminApi } from '../api/admin'
 import { awardsApi } from '../api/awards'
 import StatusNote from '../components/StatusNote.vue'
 import UiButton from '../components/UiButton.vue'
+import AdminNomineesPanel from '../components/AdminNomineesPanel.vue'
 import type { Category, CategoryInput, EntityId, NominationSuggestionRich } from '../types'
 
 type FetchStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 const checking = ref(true)
 const allowed = ref(false)
-const tab = ref<'suggestions' | 'categories'>('suggestions')
+const tab = ref<'suggestions' | 'categories' | 'nominees'>('suggestions')
 
 /* --- categories (CRUD) ---------------------------------------------------- */
 
@@ -144,7 +145,7 @@ onMounted(async () => {
       message="This area is limited to administrators."
     >
       <div class="note__actions">
-        <UiButton variant="ghost" size="sm" @click="navigate(DEFAULT_PATH)">Back to awards</UiButton>
+        <UiButton variant="ghost" size="sm" @click="navigate(DEFAULT_PATH)">Back to nominations</UiButton>
       </div>
     </StatusNote>
 
@@ -172,6 +173,14 @@ onMounted(async () => {
           @click="tab = 'categories'"
         >
           Categories
+        </button>
+        <button
+          type="button"
+          class="tab"
+          :class="{ 'tab--active': tab === 'nominees' }"
+          @click="tab = 'nominees'"
+        >
+          Nominees
         </button>
       </nav>
 
@@ -249,7 +258,7 @@ onMounted(async () => {
       </section>
 
       <!-- ---------------------------------------------------------------- -->
-      <section v-else class="panel">
+      <section v-else-if="tab === 'categories'" class="panel">
         <div class="panel__head">
           <h2 class="panel__title">Categories</h2>
           <div class="panel__actions">
@@ -342,6 +351,8 @@ onMounted(async () => {
           </div>
         </div>
       </section>
+
+      <AdminNomineesPanel v-else :categories="categories" />
     </template>
   </div>
 </template>

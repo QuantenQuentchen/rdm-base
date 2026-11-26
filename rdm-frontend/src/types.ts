@@ -55,6 +55,73 @@ export interface SuggestionDraft {
   text: string
 }
 
+export interface NominationStatus {
+  isVotingOpen: boolean
+  /** Retained for compatibility with the earlier season-wide status response. */
+  isNominationOpen?: boolean
+}
+
+export interface CategoryNominationStatus {
+  categoryId: EntityId
+  isNominationOpen: boolean
+}
+
+export interface NomineeInput {
+  categoryId: EntityId
+  title: string
+  description: string
+  imageUrls: string[]
+  assignedUserIds: string[]
+}
+
+export interface Nominee extends NomineeInput {
+  id: EntityId
+}
+
+export interface NominationCaseInput {
+  text: string
+  imageUrls: string[]
+}
+
+export interface NominationCase extends NominationCaseInput {
+  id: EntityId
+  nomineeId: EntityId
+}
+
+export interface AssignedNominee extends Omit<Nominee, 'assignedUserIds'> {
+  category: Category
+  myCase?: NominationCase | null
+}
+
+export interface BallotNominee extends Omit<Nominee, 'assignedUserIds'> {
+  cases: NominationCase[]
+}
+
+export interface CategoryVotingPhase {
+  phase: number
+  isOpen: boolean
+  votesPerPerson: number
+  excludedNomineeIds: EntityId[]
+  myVoteIds: EntityId[]
+}
+
+export interface AdminCategoryVotingState extends Omit<CategoryVotingPhase, 'myVoteIds'> {
+  categoryId: EntityId
+  votesCast: number
+  nomineeVoteCounts: Record<string, number>
+}
+
+export interface StartVotingPhaseInput {
+  votesPerPerson: number
+  excludedNomineeIds: EntityId[]
+}
+
+export interface BallotCategory {
+  category: Category
+  nominees: BallotNominee[]
+  voting: CategoryVotingPhase
+}
+
 /* --- response envelopes ------------------------------------------------- */
 
 export interface SessionResponse {
@@ -91,4 +158,9 @@ export interface CategoryUpsertRequest {
 
 export interface CategoryDeletionRequest {
   id: EntityId
+}
+
+export interface NomineeUpsertRequest {
+  id: EntityId | null
+  nominee: NomineeInput
 }

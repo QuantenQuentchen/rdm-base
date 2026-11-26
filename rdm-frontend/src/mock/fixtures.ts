@@ -1,4 +1,4 @@
-import type { Category, Suggestion, User } from '../types'
+import type { Category, NominationCase, Nominee, Suggestion, User } from '../types'
 
 export const mockUser: User = {
   id: '208412739182465024',
@@ -82,4 +82,46 @@ export const mockSuggestions: Suggestion[] = [
   { id: 'sg_2', categoryId: 'goty', text: 'Sable Harbour', updatedAt: '2026-09-02T18:11:00Z' },
   { id: 'sg_3', categoryId: 'narrative', text: 'The Cartographer\u2019s Widow', updatedAt: '2026-09-04T09:40:00Z' },
   { id: 'sg_4', categoryId: 'debut', text: 'Nine Tenths Studio', updatedAt: '2026-08-21T12:02:00Z' },
+]
+
+export const mockNominees: Nominee[] = [
+  {
+    id: 'nominee-1',
+    categoryId: 'goty',
+    title: 'Hollow Fields',
+    description: 'A quiet, expansive journey through a world that remembers every choice.',
+    imageUrls: ['https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1200&q=80'],
+    assignedUserIds: [mockUser.id],
+  },
+  {
+    id: 'nominee-2',
+    categoryId: 'goty',
+    title: 'Sable Harbour',
+    description: 'A vivid new vision of exploration, place, and the people who make a home.',
+    imageUrls: ['https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=80'],
+    assignedUserIds: [mockUser.id],
+  },
+  {
+    id: 'nominee-3',
+    categoryId: 'narrative',
+    title: 'The Cartographer’s Widow',
+    description: 'A character-driven mystery told in maps, memories, and missing places.',
+    imageUrls: [],
+    assignedUserIds: [mockUser.id],
+  },
+]
+
+export const mockCases: NominationCase[] = [
+  {
+    id: 'case-1',
+    nomineeId: 'nominee-1',
+    text: 'Hollow Fields turns restraint into its greatest strength: every quiet discovery feels earned, and every corner of its world invites curiosity rather than demanding attention.',
+    imageUrls: [],
+  },
+  {
+    id: 'case-2',
+    nomineeId: 'nominee-2',
+    text: 'Sable Harbour builds a place that feels lived in from the first hour. Its distinctive visual language and generous sense of discovery stay with you long after the journey ends.',
+    imageUrls: [],
+  },
 ]

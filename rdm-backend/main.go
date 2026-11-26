@@ -1,3 +1,4 @@
+// main.go
 package main
 
 import (
@@ -44,10 +45,26 @@ func main() {
 
 	http.HandleFunc("/api/awards/suggestions/mine", auth.handleMineSuggestions)
 
+	//Nominations, cases, and voting
+	http.HandleFunc("GET /api/awards/nomination-status", auth.handleNominationStatus)
+	http.HandleFunc("GET /api/awards/categories/{categoryId}/nomination-status", auth.handleCategoryNominationStatus)
+	http.HandleFunc("GET /api/awards/cases/assignments/mine", auth.handleMineCases)
+	http.HandleFunc("PUT /api/awards/nominees/{nomineeId}/cases/mine", auth.addMineCases)
+	http.HandleFunc("GET /api/awards/ballot", auth.handleBallot)
+	http.HandleFunc("PUT /api/awards/categories/{categoryId}/votes", auth.handleCategoryVotes)
+
+	http.HandleFunc("GET /api/admin/awards/nominees", auth.handleAdminNominees)
+	http.HandleFunc("POST /api/admin/awards/nominees", auth.handleAdminNomineeUpsert)
+	http.HandleFunc("DELETE /api/admin/awards/nominees", auth.handleAdminNomineeDelete)
+	http.HandleFunc("PATCH /api/admin/awards/categories/{categoryId}/nomination-state", auth.handleAdminCategoryNominationState)
+	http.HandleFunc("GET /api/admin/awards/categories/{categoryId}/voting", auth.handleAdminCategoryVoting)
+	http.HandleFunc("POST /api/admin/awards/categories/{categoryId}/voting/phases", auth.handleAdminStartVotingPhase)
+	http.HandleFunc("PATCH /api/admin/awards/categories/{categoryId}/voting/phases/current", auth.handleAdminEndVotingPhase)
+
 	http.HandleFunc("/api/admin/viewSuggestions", auth.handleViewSuggestions)
 	http.HandleFunc("/api/admin/upsert/Categories", auth.handleCategoryUpsert)
 	http.HandleFunc("/api/admin/delete/Categories", auth.handleCategoryDeletion)
 
 	log.Println("Listening on http://localhost" + port)
-	log.Fatal(http.ListenAndServe(port, nil))
+	log.Fatal(http.ListenAndServe(port, corsMiddleware(http.DefaultServeMux, *localConfig)))
 }

@@ -8,10 +8,11 @@ const props = withDefaults(
   defineProps<{
     category: Category
     suggestions?: Suggestion[]
+    submissionOpen?: boolean
     saving?: boolean
     saveError?: string | null
   }>(),
-  { suggestions: () => [], saving: false, saveError: null },
+  { suggestions: () => [], submissionOpen: false, saving: false, saveError: null },
 )
 
 const emit = defineEmits<{ save: [entries: SuggestionDraft[]] }>()
@@ -20,10 +21,11 @@ const expanded = ref(false)
 const panelId = computed(() => `category-${props.category.id}`)
 const entryCount = computed(() => props.suggestions.length)
 const max = computed(() => props.category.maxSuggestions ?? config.suggestions.maxPerCategory)
+const locked = computed(() => props.category.locked === true || !props.submissionOpen)
 </script>
 
 <template>
-  <article class="panel" :class="{ 'panel--open': expanded, 'panel--locked': category.locked }">
+  <article class="panel" :class="{ 'panel--open': expanded, 'panel--locked': locked }">
     <button
       type="button"
       class="head"
@@ -37,11 +39,11 @@ const max = computed(() => props.category.maxSuggestions ?? config.suggestions.m
       </div>
 
       <div class="head__meta">
-        <span v-if="category.locked" class="tag tag--locked">Closed</span>
+        <span v-if="locked" class="tag tag--locked">Closed</span>
         <span v-else-if="entryCount > 0" class="tag tag--filled">
-          {{ entryCount }} {{ entryCount === 1 ? 'suggestion' : 'suggestions' }}
+          {{ entryCount }} {{ entryCount === 1 ? 'nomination' : 'nominations' }}
         </span>
-        <span v-else class="tag">No suggestions yet</span>
+        <span v-else class="tag">No nominations yet</span>
 
         <svg class="chev" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
@@ -52,8 +54,8 @@ const max = computed(() => props.category.maxSuggestions ?? config.suggestions.m
     <div v-show="expanded" :id="panelId" class="body">
       <p v-if="category.criteria" class="criteria">{{ category.criteria }}</p>
 
-      <p v-if="category.locked" class="closed">
-        Submissions for this category are closed. Your entries are locked in.
+      <p v-if="locked" class="closed">
+        {{ category.locked ? 'Submissions for this category are closed.' : 'Nomination collection is closed.' }} Your entries are locked in.
       </p>
 
       <SuggestionEditor
@@ -61,7 +63,7 @@ const max = computed(() => props.category.maxSuggestions ?? config.suggestions.m
         :category-id="category.id"
         :suggestions="suggestions"
         :max="max"
-        :locked="category.locked ?? false"
+        :locked="locked"
         :saving="saving"
         :save-error="saveError"
         @save="(entries: SuggestionDraft[]) => emit('save', entries)"

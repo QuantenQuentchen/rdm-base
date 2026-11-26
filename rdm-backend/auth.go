@@ -1,5 +1,6 @@
 package main
 
+//auth.go
 import (
 	"context"
 	"crypto/hmac"
@@ -87,6 +88,7 @@ func NewLoginAttemptStore() *LoginAttemptStore {
 type AuthStruct struct {
 	loginAttempts *LoginAttemptStore
 	discordClient *DiscordClient
+	replyCache    userReplyCache
 	oAuthConfig   *oauth2.Config
 	db            *DB
 	local         bool

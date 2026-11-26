@@ -1,3 +1,4 @@
+// db.go
 package main
 
 import (
@@ -128,6 +129,88 @@ CREATE TABLE IF NOT EXISTS sessions (
 		ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS nomination_settings (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	is_nomination_open INTEGER NOT NULL DEFAULT 1 CHECK (is_nomination_open IN (0, 1)),
+	cases_locked INTEGER NOT NULL DEFAULT 0 CHECK (cases_locked IN (0, 1))
+);
+
+CREATE TABLE IF NOT EXISTS category_nomination_settings (
+	category_id INTEGER PRIMARY KEY,
+	is_open INTEGER NOT NULL CHECK (is_open IN (0, 1)),
+	FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS nominees (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	category_id INTEGER NOT NULL,
+	title TEXT NOT NULL,
+	description TEXT NOT NULL DEFAULT '',
+	image_urls TEXT NOT NULL DEFAULT '[]',
+	FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS nominee_assignments (
+	nominee_id INTEGER NOT NULL,
+	user_id INTEGER NOT NULL,
+	PRIMARY KEY (nominee_id, user_id),
+	FOREIGN KEY (nominee_id) REFERENCES nominees(id) ON DELETE CASCADE,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS nomination_cases (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	nominee_id INTEGER NOT NULL,
+	author_user_id INTEGER NOT NULL,
+	text TEXT NOT NULL,
+	image_urls TEXT NOT NULL DEFAULT '[]',
+	updated_at DATETIME NOT NULL,
+	UNIQUE (nominee_id, author_user_id),
+	FOREIGN KEY (nominee_id) REFERENCES nominees(id) ON DELETE CASCADE,
+	FOREIGN KEY (author_user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS voting_phases (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	category_id INTEGER NOT NULL,
+	phase INTEGER NOT NULL,
+	is_open INTEGER NOT NULL CHECK (is_open IN (0, 1)),
+	votes_per_person INTEGER NOT NULL,
+	UNIQUE (category_id, phase),
+	FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS voting_phase_exclusions (
+	phase_id INTEGER NOT NULL,
+	nominee_id INTEGER NOT NULL,
+	PRIMARY KEY (phase_id, nominee_id),
+	FOREIGN KEY (phase_id) REFERENCES voting_phases(id) ON DELETE CASCADE,
+	FOREIGN KEY (nominee_id) REFERENCES nominees(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS voting_ballots (
+	phase_id INTEGER NOT NULL,
+	user_id INTEGER NOT NULL,
+	PRIMARY KEY (phase_id, user_id),
+	FOREIGN KEY (phase_id) REFERENCES voting_phases(id) ON DELETE CASCADE,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS voting_selections (
+	phase_id INTEGER NOT NULL,
+	user_id INTEGER NOT NULL,
+	nominee_id INTEGER NOT NULL,
+	PRIMARY KEY (phase_id, user_id, nominee_id),
+	FOREIGN KEY (phase_id, user_id) REFERENCES voting_ballots(phase_id, user_id) ON DELETE CASCADE,
+	FOREIGN KEY (nominee_id) REFERENCES nominees(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX IF NOT EXISTS idx_nominees_category_id ON nominees(category_id);
+CREATE INDEX IF NOT EXISTS idx_nominee_assignments_user_id ON nominee_assignments(user_id);
+CREATE INDEX IF NOT EXISTS idx_cases_nominee_id ON nomination_cases(nominee_id);
+CREATE INDEX IF NOT EXISTS idx_voting_phases_category_id ON voting_phases(category_id, phase);
+CREATE INDEX IF NOT EXISTS idx_voting_selections_phase_id ON voting_selections(phase_id);
+
 CREATE INDEX IF NOT EXISTS idx_suggestions_category_id
 	ON suggestions(category_id);
 
@@ -141,7 +224,17 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expires_at
 	ON sessions(expires_at);
 `
 
-	_, err := db.db.Exec(schema)
+	if _, err := db.db.Exec(schema); err != nil {
+		return err
+	}
+	if _, err := db.db.Exec(`INSERT OR IGNORE INTO nomination_settings (id, is_nomination_open, cases_locked) VALUES (1, 1, 0)`); err != nil {
+		return err
+	}
+	if _, err := db.db.Exec(`INSERT OR IGNORE INTO category_nomination_settings (category_id, is_open)
+		SELECT categories.id, nomination_settings.is_nomination_open FROM categories CROSS JOIN nomination_settings WHERE nomination_settings.id = 1`); err != nil {
+		return err
+	}
+	_, err := db.db.Exec(`UPDATE nomination_settings SET is_nomination_open = 1 WHERE id = 1`)
 	return err
 }
 
@@ -480,6 +573,13 @@ func (db *DB) upsertSuggestion(
 		if err != nil {
 			return err
 		}
+		status, err := getCategoryNominationStatus(tx, suggestion.CategoryID)
+		if err != nil {
+			return err
+		}
+		if !status.IsNominationOpen {
+			return ErrNominationClosed
+		}
 		if category.Locked {
 			return ErrCategoryLocked
 		}
@@ -515,30 +615,26 @@ func (db *DB) upsertSuggestion(
 	return result, nil
 }
 
-// deleteSuggestion only deletes userID's own suggestion, and only while its
-// category is unlocked.
+// deleteSuggestion only deletes userID's own suggestion while its category is open.
 func (db *DB) deleteSuggestion(suggestionID int64, userID int64) error {
-	res, err := db.db.Exec(
-		`DELETE FROM suggestions
-		 WHERE id = ?
-		   AND nominator_id = ?
-		   AND category_id IN (SELECT id FROM categories WHERE locked = 0)`,
-		suggestionID,
-		userID,
-	)
-	if err != nil {
+	return db.withTx(func(tx *sqlx.Tx) error {
+		var categoryID int64
+		if err := sqlx.Get(tx, &categoryID, `SELECT category_id FROM suggestions WHERE id = ? AND nominator_id = ?`, suggestionID, userID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrSuggestionNotFound
+			}
+			return err
+		}
+		status, err := getCategoryNominationStatus(tx, categoryID)
+		if err != nil {
+			return err
+		}
+		if !status.IsNominationOpen {
+			return ErrNominationClosed
+		}
+		_, err = tx.Exec(`DELETE FROM suggestions WHERE id = ? AND nominator_id = ?`, suggestionID, userID)
 		return err
-	}
-
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrSuggestionNotFound
-	}
-
-	return nil
+	})
 }
 
 // upsertSuggestions replaces userID's suggestions in categoryID with the given
@@ -552,6 +648,13 @@ func (db *DB) upsertSuggestions(
 		category, err := getCategory(tx, categoryID)
 		if err != nil {
 			return err
+		}
+		status, err := getCategoryNominationStatus(tx, categoryID)
+		if err != nil {
+			return err
+		}
+		if !status.IsNominationOpen {
+			return ErrNominationClosed
 		}
 		if category.Locked {
 			return ErrCategoryLocked
