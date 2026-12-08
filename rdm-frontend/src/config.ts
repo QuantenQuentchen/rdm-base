@@ -99,6 +99,8 @@ export const endpoints = {
   adminDeleteNominee: '/api/admin/awards/nominees',
   adminCategoryNominationState: (categoryId: EntityId) =>
     `/api/admin/awards/categories/${encodeURIComponent(String(categoryId))}/nomination-state`,
+  adminCategoryReset: (categoryId: EntityId) =>
+    `/api/admin/awards/categories/${encodeURIComponent(String(categoryId))}/reset`,
   adminCategoryVoting: (categoryId: EntityId) =>
     `/api/admin/awards/categories/${encodeURIComponent(String(categoryId))}/voting`,
   adminVotingPhases: (categoryId: EntityId) =>

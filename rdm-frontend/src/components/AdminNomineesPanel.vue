@@ -23,6 +23,7 @@ const categoryVoting = ref<AdminCategoryVotingState | null>(null)
 const votesPerPersonDraft = ref(1)
 const excludedNomineeIds = ref<string[]>([])
 const votingPhaseBusy = ref(false)
+const resetBusy = ref(false)
 const formOpen = ref(false)
 const formBusy = ref(false)
 const formError = ref<string | null>(null)
@@ -243,6 +244,21 @@ async function endVotingPhase(): Promise<void> {
   }
 }
 
+async function resetCategoryState(): Promise<void> {
+  const category = selectedCategory.value
+  if (!category || !window.confirm(`Reset ${category.name}? This removes all voting phases and votes, and reopens nomination collection. Nominees, assignments, cases, and suggestions will be kept.`)) return
+  resetBusy.value = true
+  phaseError.value = null
+  try {
+    await adminApi.resetCategoryState(category.id)
+    await loadCategoryData()
+  } catch (cause) {
+    phaseError.value = (cause as Error).message
+  } finally {
+    resetBusy.value = false
+  }
+}
+
 async function startVotingPhase(): Promise<void> {
   if (!selectedCategory.value) return
   if (!Number.isInteger(votesPerPersonDraft.value) || votesPerPersonDraft.value < 1 || votesPerPersonDraft.value > eligibleNomineeCount.value) {
@@ -320,23 +336,27 @@ async function startVotingPhase(): Promise<void> {
               · {{ categoryVoting.votesCast }} total vote{{ categoryVoting.votesCast === 1 ? '' : 's' }} cast in this phase
             </p>
           </div>
-          <UiButton variant="quiet" size="sm" :disabled="listStatus === 'loading'" @click="loadCategoryData">Refresh totals</UiButton>
-          <UiButton
-            v-if="categoryVoting.isOpen"
-            variant="danger"
-            size="sm"
-            :loading="votingPhaseBusy"
-            @click="endVotingPhase"
-          >
-            End phase {{ categoryVoting.phase }}
-          </UiButton>
+          <div class="panel-actions">
+            <UiButton variant="quiet" size="sm" :disabled="listStatus === 'loading' || resetBusy" @click="loadCategoryData">Refresh totals</UiButton>
+            <UiButton variant="danger" size="sm" :disabled="votingPhaseBusy || listStatus === 'loading'" :loading="resetBusy" @click="resetCategoryState">Reset category</UiButton>
+            <UiButton
+              v-if="categoryVoting.isOpen"
+              variant="danger"
+              size="sm"
+              :disabled="resetBusy"
+              :loading="votingPhaseBusy"
+              @click="endVotingPhase"
+            >
+              End phase {{ categoryVoting.phase }}
+            </UiButton>
+          </div>
         </div>
         <template v-if="!categoryVoting.isOpen">
           <label class="phase-vote-limit">
             <span>Votes allowed per person</span>
             <input v-model.number="votesPerPersonDraft" class="field" type="number" min="1" :max="Math.max(eligibleNomineeCount, 1)" />
           </label>
-          <fieldset class="excluded-nominees" :disabled="votingPhaseBusy">
+          <fieldset class="excluded-nominees" :disabled="votingPhaseBusy || resetBusy">
             <legend>Exclude nominees from this phase</legend>
             <label v-for="nominee in nominees" :key="String(nominee.id)" class="excluded-nominee">
               <input
@@ -353,7 +373,7 @@ async function startVotingPhase(): Promise<void> {
             <UiButton
               variant="gold"
               size="sm"
-              :disabled="eligibleNomineeCount === 0 || votingPhaseBusy"
+              :disabled="eligibleNomineeCount === 0 || votingPhaseBusy || resetBusy"
               :loading="votingPhaseBusy"
               @click="startVotingPhase"
             >
@@ -361,7 +381,7 @@ async function startVotingPhase(): Promise<void> {
             </UiButton>
           </div>
         </template>
-        <StatusNote v-if="phaseError" tone="error" title="Voting phase update failed" :message="phaseError" />
+        <StatusNote v-if="phaseError" tone="error" title="Category state update failed" :message="phaseError" />
       </section>
 
       <p v-if="listStatus === 'loading'" class="loading">Loading nominees and suggestion pool…</p>

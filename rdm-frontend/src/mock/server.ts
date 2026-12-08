@@ -287,6 +287,22 @@ export async function mockRequest<T>(path: string, req: MockRequest): Promise<T>
     return categoryVotingState(categoryId) as T
   }
 
+  const categoryResetPath = config.endpoints.adminCategoryReset('__category_id__')
+  const [categoryResetPrefix = '', categoryResetSuffix = ''] = categoryResetPath.split('__category_id__')
+  const categoryResetMatch = new RegExp(`^POST ${escapeRegex(categoryResetPrefix)}([^/]+)${escapeRegex(categoryResetSuffix)}$`).exec(route)
+  if (categoryResetMatch) {
+    requireAuth(req)
+    requireAdmin()
+    const categoryId = decodeURIComponent(categoryResetMatch[1] ?? '')
+    const category = categories.find((item) => String(item.id) === categoryId)
+    if (!category) throw new ApiError('Category not found.', { status: 404 })
+    delete votingPhases[categoryId]
+    delete votes[categoryId]
+    categoryNominationStatuses[categoryId] = { categoryId: category.id, isNominationOpen: category.locked !== true }
+    updateVotingSeasonState()
+    return null as T
+  }
+
   const categorySuggestionsMatch = new RegExp(
     `^GET ${escapeRegex(config.endpoints.categories)}/([^/]+)/suggestions$`,
   ).exec(route)

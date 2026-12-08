@@ -48,9 +48,17 @@ jobs:
         baseUrl: ${{vars.PUBLIC_DOMAIN}}
       run: go build -ldflags="-X main.baseUrl=$baseUrl" -o server
 
-    #- name: Test Backend
-    #  working-directory: rdm-backend
-    #  run: go test -v ./...
+    - name: Test Backend
+      working-directory: rdm-backend
+      env:
+        DISCORD_CLIENT_ID: ci-test-client
+        DISCORD_CLIENT_SECRET: ci-test-secret
+        DISCORD_BOT_TOKEN: ci-test-token
+        RDM_MAIN_SERVER_ID: "0"
+        RDM_MEMBER_ROLE_ID: "0"
+        RDM_VICE_ADMIN_ROLE_ID: "0"
+        RDM_ADMIN_ROLE_ID: "0"
+      run: go test -v ./...
 
     - name: Frontend Install
       working-directory: rdm-frontend

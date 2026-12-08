@@ -79,6 +79,10 @@ export const adminApi = {
     )
   },
 
+  resetCategoryState(categoryId: EntityId) {
+    return api.post<void>(config.endpoints.adminCategoryReset(categoryId))
+  },
+
   getCategoryVoting(categoryId: EntityId) {
     return api.get<AdminCategoryVotingState>(config.endpoints.adminCategoryVoting(categoryId))
   },

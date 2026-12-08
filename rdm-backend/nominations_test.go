@@ -154,6 +154,112 @@ func TestVotingIsIsolatedByCategoryAndPhase(t *testing.T) {
 	}
 }
 
+func TestResetCategoryStateClearsVotingAndPreservesNominees(t *testing.T) {
+	db := newTestDB(t)
+	categoryA := addTestCategory(t, db, "A")
+	categoryB := addTestCategory(t, db, "B")
+	user := addTestUser(t, db, "writer-and-voter")
+	addTestSuggestion(t, db, categoryA, user.ID)
+	addTestSuggestion(t, db, categoryB, user.ID)
+	nomineeA := addTestNominee(t, db, categoryA, user.DiscordID, "A nominee")
+	nomineeB := addTestNominee(t, db, categoryB, user.DiscordID, "B nominee")
+	if err := db.saveMyCase(user.ID, nomineeA, NominationCaseInput{Text: "Keep this case", ImageURLs: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range []struct{ categoryID, nomineeID int64 }{
+		{categoryA, nomineeA},
+		{categoryB, nomineeB},
+	} {
+		if err := db.startVotingPhase(entry.categoryID, 1, []int64{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.replaceMyVotes(user.ID, entry.categoryID, []int64{entry.nomineeID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := db.resetCategoryState(categoryA); err != nil {
+		t.Fatal(err)
+	}
+	var phaseCount int
+	if err := db.db.Get(&phaseCount, `SELECT COUNT(*) FROM voting_phases WHERE category_id = ?`, categoryA); err != nil {
+		t.Fatal(err)
+	}
+	if phaseCount != 0 {
+		t.Fatalf("reset category retained %d voting phases", phaseCount)
+	}
+	for table, count := range map[string]int{
+		"voting_phases":     1,
+		"voting_ballots":    1,
+		"voting_selections": 1,
+	} {
+		if err := db.db.Get(&phaseCount, `SELECT COUNT(*) FROM `+table); err != nil {
+			t.Fatal(err)
+		}
+		if phaseCount != count {
+			t.Fatalf("%s count = %d, want %d (other category history should remain)", table, phaseCount, count)
+		}
+	}
+	statusA, err := db.getCategoryNominationStatus(categoryA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	statusB, err := db.getCategoryNominationStatus(categoryB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !statusA.IsNominationOpen || statusB.IsNominationOpen {
+		t.Fatalf("category collection state after partial reset: A=%+v B=%+v", statusA, statusB)
+	}
+	seasonStatus, err := db.getNominationStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !seasonStatus.IsVotingOpen {
+		t.Fatal("resetting one category unlocked case submissions while another category still has voting history")
+	}
+	stateB, err := db.categoryVotingState(categoryB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stateB.Phase != 1 || stateB.VotesCast != 1 || stateB.NomineeVoteCounts[strconv.FormatInt(nomineeB, 10)] != 1 {
+		t.Fatalf("other category voting state changed: %+v", stateB)
+	}
+
+	for query, args := range map[string][]any{
+		`SELECT COUNT(*) FROM nominees WHERE id = ?`:                    {nomineeA},
+		`SELECT COUNT(*) FROM nominee_assignments WHERE nominee_id = ?`: {nomineeA},
+		`SELECT COUNT(*) FROM nomination_cases WHERE nominee_id = ?`:    {nomineeA},
+		`SELECT COUNT(*) FROM suggestions WHERE category_id = ?`:        {categoryA},
+	} {
+		var count int
+		if err := db.db.Get(&count, query, args...); err != nil {
+			t.Fatal(err)
+		}
+		if count != 1 {
+			t.Fatalf("preserved category data count for %q = %d, want 1", query, count)
+		}
+	}
+
+	if err := db.resetCategoryState(categoryB); err != nil {
+		t.Fatal(err)
+	}
+	seasonStatus, err = db.getNominationStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seasonStatus.IsVotingOpen {
+		t.Fatal("resetting the last voting category did not unlock case submissions")
+	}
+	stateA, err := db.categoryVotingState(categoryA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stateA.Phase != 0 || stateA.IsOpen || stateA.VotesCast != 0 || stateA.NomineeVoteCounts[strconv.FormatInt(nomineeA, 10)] != 0 {
+		t.Fatalf("unexpected category voting state after reset: %+v", stateA)
+	}
+}
+
 func TestCasesAreAssignmentScopedAnonymousAndLockedAtVotingStart(t *testing.T) {
 	db := newTestDB(t)
 	categoryID := addTestCategory(t, db, "Cases")

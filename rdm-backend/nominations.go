@@ -784,6 +784,33 @@ func (db *DB) endVotingPhase(categoryID int64) error {
 	})
 }
 
+func (db *DB) resetCategoryState(categoryID int64) error {
+	return db.withTx(func(tx *sqlx.Tx) error {
+		if _, err := getCategory(tx, categoryID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM voting_selections WHERE phase_id IN (SELECT id FROM voting_phases WHERE category_id = ?)`, categoryID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM voting_ballots WHERE phase_id IN (SELECT id FROM voting_phases WHERE category_id = ?)`, categoryID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM voting_phase_exclusions WHERE phase_id IN (SELECT id FROM voting_phases WHERE category_id = ?)`, categoryID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM voting_phases WHERE category_id = ?`, categoryID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO category_nomination_settings (category_id, is_open) VALUES (?, 1)
+			ON CONFLICT(category_id) DO UPDATE SET is_open = 1`, categoryID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`UPDATE nomination_settings SET cases_locked = CASE
+			WHEN EXISTS(SELECT 1 FROM voting_phases) THEN 1 ELSE 0 END WHERE id = 1`)
+		return err
+	})
+}
+
 func slicesContainsID(values []int64, target int64) bool {
 	for _, value := range values {
 		if value == target {
@@ -1135,6 +1162,26 @@ func (a *AuthStruct) handleAdminCategoryNominationState(w http.ResponseWriter, r
 		return
 	}
 	writeJSON(w, status)
+}
+
+func (a *AuthStruct) handleAdminCategoryReset(w http.ResponseWriter, r *http.Request) {
+	userID, ok := adminUserID(w, r, a)
+	if !ok {
+		return
+	}
+	if !checkWriteRateLimit(w, userID) {
+		return
+	}
+	categoryID, err := parseID(r.PathValue("categoryId"))
+	if err != nil {
+		http.Error(w, "invalid category ID", http.StatusBadRequest)
+		return
+	}
+	if err := a.db.resetCategoryState(categoryID); err != nil {
+		sendDBError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *AuthStruct) handleAdminCategoryVoting(w http.ResponseWriter, r *http.Request) {

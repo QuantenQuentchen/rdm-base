@@ -57,6 +57,7 @@ func main() {
 	http.HandleFunc("POST /api/admin/awards/nominees", auth.handleAdminNomineeUpsert)
 	http.HandleFunc("DELETE /api/admin/awards/nominees", auth.handleAdminNomineeDelete)
 	http.HandleFunc("PATCH /api/admin/awards/categories/{categoryId}/nomination-state", auth.handleAdminCategoryNominationState)
+	http.HandleFunc("POST /api/admin/awards/categories/{categoryId}/reset", auth.handleAdminCategoryReset)
 	http.HandleFunc("GET /api/admin/awards/categories/{categoryId}/voting", auth.handleAdminCategoryVoting)
 	http.HandleFunc("POST /api/admin/awards/categories/{categoryId}/voting/phases", auth.handleAdminStartVotingPhase)
 	http.HandleFunc("PATCH /api/admin/awards/categories/{categoryId}/voting/phases/current", auth.handleAdminEndVotingPhase)

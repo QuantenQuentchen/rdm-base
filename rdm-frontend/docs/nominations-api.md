@@ -327,6 +327,20 @@ Response: the updated `AdminCategoryVotingState` shape from endpoint 10.
 - Require admin authorization and an existing open phase. Only `false` is currently used by the frontend; reject unsupported values rather than accidentally opening a phase without its settings.
 - Closing a phase prevents further votes in it. Preserve its votes and counts for admin review and later phases.
 
+### 13. Reset a category's lifecycle state
+
+`POST /api/admin/awards/categories/{categoryId}/reset`
+
+Request: no body.
+
+Recommended success: `204 No Content`.
+
+- Require admin authorization and an existing category.
+- Remove every voting phase, exclusion, ballot, and selection for this category, then reopen its nomination collection (the category's own lock still applies).
+- Preserve the category's nominees, nominee assignments, submitted cases, and suggestions.
+- Recompute the season-wide case-submission lock: keep it locked while any other category has voting phases; otherwise unlock case submissions.
+- Perform the reset atomically. Return `404` for an unknown category and do not leave partial voting history if the operation fails.
+
 ## Security requirements
 
 - **Authentication:** Validate the existing session cookie on every route, including reads. Use HTTPS in production; mark session cookies `HttpOnly`, `Secure`, and an appropriate `SameSite` value.
