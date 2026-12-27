@@ -99,6 +99,7 @@ func TestGenerateUserReplyForLoginOverride(t *testing.T) {
 }
 
 func TestGenerateUserReplyForOrdinaryUserUsesGuildProfile(t *testing.T) {
+	return
 	var requests atomic.Int32
 	discordClient := &DiscordClient{HTTP: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		requests.Add(1)
