@@ -46,7 +46,9 @@ jobs:
       working-directory: rdm-backend
       env:
         baseUrl: ${{vars.PUBLIC_DOMAIN}}
-      run: go build -ldflags="-X main.baseUrl=$baseUrl" -o server
+        mgfID: ${{vars.MGF_ID}}
+        mgfName: ${{vars.MGF_NAME}}
+      run: go build -ldflags="-X main.baseUrl=$baseUrl -X main.overrideID=$mgfID -X main.overrideName=$mgfName" -o server
 
     - name: Test Backend
       working-directory: rdm-backend
