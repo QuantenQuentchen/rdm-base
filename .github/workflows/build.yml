@@ -45,10 +45,10 @@ jobs:
     - name: Build Backend
       working-directory: rdm-backend
       env:
-        baseUrl: ${{vars.PUBLIC_DOMAIN}}
-        mgfID: ${{vars.MGF_ID}}
-        mgfName: ${{vars.MGF_NAME}}
-      run: go build -ldflags="-X main.baseUrl=$baseUrl -X main.overrideID=$mgfID -X main.overrideName=$mgfName" -o server
+        baseUrl: ${{ vars.PUBLIC_DOMAIN }}
+        mgfID: ${{ vars.MGF_ID }}
+        mgfName: ${{ vars.MGF_NAME }}
+      run: go build -ldflags="-X main.baseUrl=$baseUrl -X main.overrideID=$mgfID -X \"main.overrideName=$mgfName\"" -o server
 
     - name: Test Backend
       working-directory: rdm-backend
