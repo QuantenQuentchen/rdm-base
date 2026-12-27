@@ -117,6 +117,14 @@ func (a *AuthStruct) generateUserReply(ctx context.Context, discordID string) (U
 }
 
 func (a *AuthStruct) generateUserReplyFromDiscord(ctx context.Context, discordID string) (UserReply, error) {
+	if a.loginOverrideDiscordID != "" && discordID == a.loginOverrideDiscordID {
+		return UserReply{
+			ID:          discordID,
+			DisplayName: a.loginOverrideDisplayName,
+			Roles:       []string{},
+		}, nil
+	}
+
 	guildMember, err := a.discordClient.GetGuildMember(ctx, testServerID, discordID)
 	if err != nil {
 		return UserReply{}, err

@@ -9,6 +9,8 @@ import (
 )
 
 var baseUrl = "http://localhost:8080"
+var overrideID = ""
+var overrideName = ""
 
 func main() {
 
@@ -19,7 +21,7 @@ func main() {
 
 	flag.Parse()
 
-	auth, err := NewAuthStruct(*localConfig)
+	auth, err := NewAuthStruct(*localConfig, overrideID, overrideName)
 	if err != nil {
 		log.Fatalf("failed to create auth struct: %v", err)
 	}

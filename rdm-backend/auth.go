@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -86,15 +87,31 @@ func NewLoginAttemptStore() *LoginAttemptStore {
 }
 
 type AuthStruct struct {
-	loginAttempts *LoginAttemptStore
-	discordClient *DiscordClient
-	replyCache    userReplyCache
-	oAuthConfig   *oauth2.Config
-	db            *DB
-	local         bool
+	loginAttempts            *LoginAttemptStore
+	discordClient            *DiscordClient
+	replyCache               userReplyCache
+	oAuthConfig              *oauth2.Config
+	db                       *DB
+	local                    bool
+	loginOverrideDiscordID   string
+	loginOverrideDisplayName string
 }
 
-func NewAuthStruct(local bool) (*AuthStruct, error) {
+func loginOverrideConfig(overrideID, overrideName string) (string, string, error) {
+	discordID := strings.TrimSpace(overrideID)
+	displayName := strings.TrimSpace(overrideName)
+	if discordID != "" && displayName == "" {
+		return "", "", errors.New("override name must be set when override ID is configured")
+	}
+	return discordID, displayName, nil
+}
+
+func NewAuthStruct(local bool, overrideID, overrideName string) (*AuthStruct, error) {
+	loginOverrideDiscordID, loginOverrideDisplayName, err := loginOverrideConfig(overrideID, overrideName)
+	if err != nil {
+		return nil, err
+	}
+
 	db, err := NewDB()
 	if err != nil {
 		return nil, err
@@ -117,11 +134,13 @@ func NewAuthStruct(local bool) (*AuthStruct, error) {
 	}
 
 	return &AuthStruct{
-		loginAttempts: NewLoginAttemptStore(),
-		discordClient: NewDiscordClient(),
-		oAuthConfig:   discordOAuth,
-		db:            db,
-		local:         local,
+		loginAttempts:            NewLoginAttemptStore(),
+		discordClient:            NewDiscordClient(),
+		oAuthConfig:              discordOAuth,
+		db:                       db,
+		local:                    local,
+		loginOverrideDiscordID:   loginOverrideDiscordID,
+		loginOverrideDisplayName: loginOverrideDisplayName,
 	}, nil
 }
 
@@ -240,7 +259,7 @@ func (a *AuthStruct) discordCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("got discord user: %v\n", user)
 
-	member, err := a.discordClient.GetGuildMember(r.Context(), testServerID, user.ID)
+	loginEligible, err := a.checkLoginEligibility(r.Context(), user.ID)
 	if err != nil {
 		http.Error(w, "failed to get guild member: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -249,7 +268,7 @@ func (a *AuthStruct) discordCallback(w http.ResponseWriter, r *http.Request) {
 	// The login attempt has served its purpose.
 	a.loginAttempts.DeleteAttempt(cookie.Value)
 
-	if !eligibleForLogin(member) {
+	if !loginEligible {
 		http.Error(w, "not eligible for login", http.StatusForbidden)
 		return
 	}
@@ -437,6 +456,18 @@ func eligibleForLogin(usr *GuildMember) bool {
 		return false
 	}
 	return slices.Contains(usr.Roles, rdmParticipationRoleID)
+}
+
+func (a *AuthStruct) checkLoginEligibility(ctx context.Context, discordID string) (bool, error) {
+	if a.loginOverrideDiscordID != "" && discordID == a.loginOverrideDiscordID {
+		return true, nil
+	}
+
+	member, err := a.discordClient.GetGuildMember(ctx, testServerID, discordID)
+	if err != nil {
+		return false, err
+	}
+	return eligibleForLogin(member), nil
 }
 
 type isAdminReturn struct {
